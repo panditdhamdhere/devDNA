@@ -2,14 +2,14 @@
 
 import { motion } from "framer-motion";
 import type { ContributionDay } from "@/lib/types";
-import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Tag } from "@/components/ui/tag";
 
 function intensity(count: number) {
   if (count === 0) return "bg-white/5";
-  if (count < 2) return "bg-cyan-900/70";
-  if (count < 5) return "bg-cyan-700/80";
-  if (count < 10) return "bg-cyan-400/80";
-  return "bg-lime-400";
+  if (count < 2) return "bg-[color-mix(in_oklab,var(--signal)_28%,transparent)]";
+  if (count < 5) return "bg-[color-mix(in_oklab,var(--signal)_48%,transparent)]";
+  if (count < 10) return "bg-[color-mix(in_oklab,var(--signal)_72%,transparent)]";
+  return "bg-[var(--accent)]";
 }
 
 export function ContributionHeatmap({
@@ -28,31 +28,31 @@ export function ContributionHeatmap({
   }
 
   return (
-    <Card className="h-full">
-      <CardHeader>
-        <CardTitle>Coding Schedule</CardTitle>
-        <CardDescription>
-          <span className="font-semibold text-lime-300">{schedule}</span> — {reason}
-        </CardDescription>
-      </CardHeader>
-      <div className="overflow-x-auto pb-1">
-        <div className="flex min-w-[420px] gap-1">
+    <div className="space-y-2.5">
+      <div className="flex flex-wrap items-center gap-2">
+        <Tag tone="signal">{schedule}</Tag>
+        <p className="line-clamp-1 min-w-0 flex-1 text-xs text-[var(--muted)]">
+          {reason}
+        </p>
+      </div>
+      <div className="overflow-x-auto">
+        <div className="flex min-w-[360px] gap-0.5">
           {weeks.map((week, wi) => (
-            <div key={wi} className="flex flex-col gap-1">
+            <div key={wi} className="flex flex-col gap-0.5">
               {week.map((day, di) => (
                 <motion.div
                   key={day.date}
                   title={`${day.date}: ${day.count} contributions`}
-                  initial={{ opacity: 0, scale: 0.5 }}
+                  initial={{ opacity: 0, scale: 0.6 }}
                   animate={{ opacity: 1, scale: 1 }}
-                  transition={{ delay: (wi * 7 + di) * 0.004 }}
-                  className={`h-3 w-3 rounded-[3px] ${intensity(day.count)}`}
+                  transition={{ delay: (wi * 7 + di) * 0.002 }}
+                  className={`h-2 w-2 rounded-[2px] ${intensity(day.count)}`}
                 />
               ))}
             </div>
           ))}
         </div>
       </div>
-    </Card>
+    </div>
   );
 }

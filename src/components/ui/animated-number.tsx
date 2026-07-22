@@ -31,5 +31,9 @@ export function AnimatedNumber({
     return () => unsub();
   }, [display]);
 
-  return <motion.span className={className}>{text}</motion.span>;
+  return (
+    <motion.span className={`font-mono tabular-nums ${className ?? ""}`}>
+      {text}
+    </motion.span>
+  );
 }

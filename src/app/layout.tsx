@@ -1,26 +1,19 @@
 import type { Metadata } from "next";
-import { Space_Grotesk, Syne, JetBrains_Mono } from "next/font/google";
+import { Geist, Geist_Mono } from "next/font/google";
 import { SiteHeader } from "@/components/layout/site-header";
+import { SiteFooter } from "@/components/layout/site-footer";
+import { ViewportLock } from "@/components/layout/viewport-lock";
 import { ThemeProvider } from "@/components/layout/theme-provider";
-import { ParticleField } from "@/components/layout/particle-field";
 import "./globals.css";
 
-const display = Syne({
-  variable: "--font-display",
+const geistSans = Geist({
+  variable: "--font-geist-sans",
   subsets: ["latin"],
-  weight: ["500", "600", "700", "800"],
 });
 
-const body = Space_Grotesk({
-  variable: "--font-body",
+const geistMono = Geist_Mono({
+  variable: "--font-geist-mono",
   subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-});
-
-const mono = JetBrains_Mono({
-  variable: "--font-mono",
-  subsets: ["latin"],
-  weight: ["400", "500", "700"],
 });
 
 export const metadata: Metadata = {
@@ -29,7 +22,7 @@ export const metadata: Metadata = {
     template: "%s · DevDNA",
   },
   description:
-    "Analyze any public GitHub profile and generate a fun, shareable Developer DNA report — Spotify Wrapped meets Steam profile for engineers.",
+    "Analyze any public GitHub profile and generate a fun, shareable Developer DNA report.",
   metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000"),
   openGraph: {
     title: "DevDNA — Your Developer DNA Report",
@@ -54,16 +47,15 @@ export default function RootLayout({
     <html
       lang="en"
       suppressHydrationWarning
-      className={`${display.variable} ${body.variable} ${mono.variable} h-full dark`}
+      className={`${geistSans.variable} ${geistMono.variable} h-full dark`}
     >
-      <body className="relative min-h-full flex flex-col antialiased">
+      <body className="relative flex min-h-svh flex-col font-sans antialiased">
         <ThemeProvider>
-          <ParticleField />
           <SiteHeader />
-          <main className="relative z-10 flex-1">{children}</main>
-          <footer className="relative z-10 border-t border-white/10 py-8 text-center text-sm text-slate-400">
-            Built for fun · Powered by the GitHub API · Not affiliated with GitHub
-          </footer>
+          <main className="relative z-10 min-h-0 flex-1">
+            <ViewportLock>{children}</ViewportLock>
+          </main>
+          <SiteFooter />
         </ThemeProvider>
       </body>
     </html>

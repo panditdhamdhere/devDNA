@@ -2,6 +2,7 @@
 
 import { compareDevelopers, generateDeveloperDna } from "@/lib/dna/generate";
 import {
+  GitHubApiError,
   GitHubRateLimitError,
   GitHubUserNotFoundError,
 } from "@/lib/github/client";
@@ -20,8 +21,14 @@ function mapError(error: unknown): ActionResult<never> {
   if (error instanceof GitHubRateLimitError) {
     return { ok: false, error: error.message, code: "RATE_LIMIT" };
   }
+  if (error instanceof GitHubApiError) {
+    return { ok: false, error: error.message, code: "GITHUB_API" };
+  }
   if (error instanceof Error) {
-    return { ok: false, error: error.message, code: "ERROR" };
+    const msg = /<\/?html/i.test(error.message)
+      ? "GitHub briefly failed. Please retry in a few seconds."
+      : error.message;
+    return { ok: false, error: msg, code: "ERROR" };
   }
   return { ok: false, error: "Something went wrong.", code: "ERROR" };
 }

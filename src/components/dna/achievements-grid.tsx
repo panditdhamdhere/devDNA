@@ -1,60 +1,65 @@
 "use client";
 
-import { motion } from "framer-motion";
 import type { Achievement, Rarity } from "@/lib/types";
-import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { cn } from "@/lib/utils";
+import { Tag, TagList } from "@/components/ui/tag";
 
-const rarityStyles: Record<Rarity, string> = {
-  common: "border-slate-500/40 from-slate-500/20 to-transparent",
-  uncommon: "border-lime-400/40 from-lime-400/20 to-transparent",
-  rare: "border-cyan-400/50 from-cyan-400/25 to-transparent",
-  epic: "border-fuchsia-400/50 from-fuchsia-400/25 to-transparent",
-  legendary: "border-amber-300/60 from-amber-300/30 to-transparent",
+const rarityTone: Record<Rarity, "default" | "signal" | "accent" | "muted"> = {
+  common: "muted",
+  uncommon: "default",
+  rare: "signal",
+  epic: "accent",
+  legendary: "accent",
 };
 
-export function AchievementsGrid({ achievements }: { achievements: Achievement[] }) {
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Unlock Achievements</CardTitle>
-        <CardDescription>
-          {achievements.length} badges earned from your public GitHub trail
-        </CardDescription>
-      </CardHeader>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {achievements.map((badge, i) => (
-          <motion.div
-            key={badge.id}
-            initial={{ opacity: 0, y: 10 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            transition={{ delay: i * 0.05 }}
-            className={cn(
-              "rounded-2xl border bg-gradient-to-br p-4",
-              rarityStyles[badge.rarity],
-            )}
-          >
-            <div className="mb-2 flex items-center justify-between gap-2">
-              <span className="text-2xl" aria-hidden>
-                {badge.icon}
-              </span>
-              <span className="text-[10px] uppercase tracking-wider text-slate-300">
-                {badge.rarity}
-              </span>
-            </div>
-            <div className="font-semibold text-white">{badge.name}</div>
-            <p className="mt-1 text-xs leading-relaxed text-slate-300">
-              {badge.description}
-            </p>
-          </motion.div>
+export function AchievementsGrid({
+  achievements,
+  compact = false,
+}: {
+  achievements: Achievement[];
+  compact?: boolean;
+}) {
+  if (achievements.length === 0) {
+    return (
+      <p className="text-sm text-[var(--muted)]">
+        Keep shipping — achievements unlock as your graph grows.
+      </p>
+    );
+  }
+
+  if (compact) {
+    return (
+      <TagList>
+        {achievements.map((badge) => (
+          <Tag key={badge.id} tone={rarityTone[badge.rarity]}>
+            <span aria-hidden>{badge.icon}</span>
+            {badge.name}
+          </Tag>
         ))}
-        {achievements.length === 0 ? (
-          <p className="text-sm text-slate-400">
-            Keep shipping — achievements unlock as your public graph grows.
-          </p>
-        ) : null}
-      </div>
-    </Card>
+      </TagList>
+    );
+  }
+
+  return (
+    <div className="space-y-4">
+      <TagList>
+        {achievements.map((badge) => (
+          <Tag key={badge.id} tone={rarityTone[badge.rarity]}>
+            <span aria-hidden>{badge.icon}</span>
+            {badge.name}
+          </Tag>
+        ))}
+      </TagList>
+      <ul className="space-y-2">
+        {achievements.map((badge) => (
+          <li key={badge.id} className="flex gap-2 text-sm">
+            <span aria-hidden>{badge.icon}</span>
+            <span>
+              <span className="font-medium text-[var(--fg)]">{badge.name}</span>
+              <span className="text-[var(--muted)]"> — {badge.description}</span>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }

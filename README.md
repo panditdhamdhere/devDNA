@@ -1,6 +1,6 @@
 # DevDNA
 
-Analyze any public GitHub profile and generate a fun, shareable **Developer DNA** report — Spotify Wrapped energy meets Steam achievements for engineers.
+Analyze any public GitHub profile and generate a fun, shareable **Developer DNA** report.
 
 ## Features
 
@@ -11,7 +11,7 @@ Analyze any public GitHub profile and generate a fun, shareable **Developer DNA*
 - AI-style summary, coding horoscope, alignment chart, repo personalities
 - Share card PNG export with QR code
 - Compare two developers (“Who would survive production?”)
-- GitHub Wrapped year-in-review page
+- Genome snapshot page (identity brief with core metrics)
 - Dark/light mode, animations, caching, rate limiting, SEO
 
 ## Stack

@@ -1,122 +1,110 @@
 "use client";
 
-import { motion } from "framer-motion";
 import type { DeveloperDnaReport } from "@/lib/types";
 import { AnimatedNumber } from "@/components/ui/animated-number";
-import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
-import { Badge } from "@/components/ui/badge";
+import { Tag } from "@/components/ui/tag";
 
-function ScoreCard({
-  title,
+function ScoreRow({
+  label,
   score,
-  subtitle,
-  reason,
-  delay = 0,
+  meta,
+  detail,
+  tone = "signal",
+  compact,
 }: {
-  title: string;
+  label: string;
   score: number;
-  subtitle: string;
-  reason: string;
-  delay?: number;
+  meta?: React.ReactNode;
+  detail?: string;
+  tone?: "signal" | "accent";
+  compact?: boolean;
 }) {
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 14 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true }}
-      transition={{ delay }}
+    <div
+      className={`border-b border-[var(--line-soft)] last:border-b-0 ${
+        compact ? "py-2" : "py-5"
+      }`}
     >
-      <Card className="h-full">
-        <CardHeader>
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <CardTitle>{title}</CardTitle>
-              <CardDescription>{subtitle}</CardDescription>
-            </div>
-            <div className="font-[family-name:var(--font-display)] text-3xl font-bold text-cyan-300">
-              <AnimatedNumber value={score} />
-            </div>
-          </div>
-        </CardHeader>
-        <Progress value={score} className="mb-3" />
-        <p className="text-sm leading-relaxed text-slate-300">{reason}</p>
-      </Card>
-    </motion.div>
+      <div className="mb-1 flex items-center justify-between gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+          <span className={`font-medium text-[var(--fg)] ${compact ? "text-xs" : "text-sm"}`}>
+            {label}
+          </span>
+          {meta}
+        </div>
+        <span
+          className={`shrink-0 font-mono font-semibold tabular-nums ${
+            compact ? "text-sm" : "text-xl"
+          } ${tone === "accent" ? "text-[var(--accent)]" : "text-[var(--signal)]"}`}
+        >
+          <AnimatedNumber value={score} />
+        </span>
+      </div>
+      <Progress
+        value={score}
+        className={compact ? "mb-0 h-1" : "mb-2"}
+        indicatorClassName={tone === "accent" ? "!bg-[var(--accent)]" : undefined}
+      />
+      {!compact && detail ? (
+        <p className="mt-1 text-xs leading-relaxed text-[var(--muted)]">{detail}</p>
+      ) : null}
+    </div>
   );
 }
 
-export function ScorePanels({ report }: { report: DeveloperDnaReport }) {
+export function ScorePanels({
+  report,
+  compact = false,
+}: {
+  report: DeveloperDnaReport;
+  compact?: boolean;
+}) {
   const { dna } = report;
   return (
-    <div className="grid gap-4 md:grid-cols-2">
-      <ScoreCard
-        title="Commit Message Score"
+    <div>
+      <ScoreRow
+        compact={compact}
+        label="Commits"
         score={dna.commitMessageScore}
-        subtitle={`${dna.commitGrade} — quality of recent commit messages`}
-        reason={
+        meta={<Tag tone="muted">{dna.commitGrade}</Tag>}
+        detail={
           dna.commitExamples.length
-            ? `Samples: ${dna.commitExamples
-                .slice(0, 3)
+            ? dna.commitExamples
+                .slice(0, 2)
                 .map((e) => `"${e.message}" (${e.score}/10)`)
-                .join(" · ")}`
-            : "Not enough commit messages available to sample."
+                .join(" · ")
+            : undefined
         }
       />
-      <ScoreCard
-        title="Consistency Score"
+      <ScoreRow
+        compact={compact}
+        label="Consistency"
         score={dna.consistencyScore}
-        subtitle={`Longest streak ${dna.longestStreak}d · Current ${dna.currentStreak}d`}
-        reason="Derived from your public contribution calendar density and streak patterns."
-        delay={0.05}
+        meta={
+          <Tag tone="muted">
+            {dna.longestStreak}d / {dna.currentStreak}d
+          </Tag>
+        }
       />
-      <ScoreCard
-        title="Testing Discipline"
-        score={dna.testingScore}
-        subtitle="tests/, vitest, jest, forge, hardhat, coverage…"
-        reason={dna.testingReason}
-        delay={0.1}
+      <ScoreRow compact={compact} label="Testing" score={dna.testingScore} />
+      <ScoreRow compact={compact} label="Docs" score={dna.documentationScore} />
+      <ScoreRow
+        compact={compact}
+        label="AI"
+        score={dna.aiUsageScore}
+        meta={<Tag tone="signal">{dna.aiUsageLevel}</Tag>}
       />
-      <ScoreCard
-        title="Documentation Score"
-        score={dna.documentationScore}
-        subtitle="README, descriptions, docs, badges"
-        reason={dna.documentationReason}
-        delay={0.15}
+      <ScoreRow
+        compact={compact}
+        label="Chaos"
+        score={dna.chaosIndex}
+        tone="accent"
+        meta={<Tag tone="accent">{dna.chaosLevel}</Tag>}
       />
-      <Card className="md:col-span-2">
-        <CardHeader>
-          <CardTitle>Favorite Engineering Style</CardTitle>
-          <CardDescription>{dna.engineeringStyle}</CardDescription>
-        </CardHeader>
-        <p className="text-sm text-slate-300">{dna.engineeringStyleReason}</p>
-      </Card>
-      <Card>
-        <CardHeader>
-          <CardTitle>AI Usage Score</CardTitle>
-          <CardDescription>
-            <Badge className="bg-cyan-400/15 text-cyan-200">{dna.aiUsageLevel}</Badge>
-          </CardDescription>
-        </CardHeader>
-        <Progress value={dna.aiUsageScore} className="mb-3" />
-        <p className="text-sm text-slate-300">{dna.aiUsageReason}</p>
-      </Card>
-      <Card>
-        <CardHeader>
-          <CardTitle>Chaos Index</CardTitle>
-          <CardDescription>
-            <Badge className="bg-fuchsia-400/15 text-fuchsia-200">
-              {dna.chaosLevel}
-            </Badge>
-          </CardDescription>
-        </CardHeader>
-        <Progress
-          value={dna.chaosIndex}
-          className="mb-3"
-          indicatorClassName="from-fuchsia-400 to-amber-300"
-        />
-        <p className="text-sm text-slate-300">{dna.chaosReason}</p>
-      </Card>
+      <div className={`border-b-0 ${compact ? "pt-2" : "py-5"}`}>
+        <Tag tone="signal">{dna.engineeringStyle}</Tag>
+      </div>
     </div>
   );
 }

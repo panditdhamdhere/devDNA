@@ -2,12 +2,11 @@
 
 import { FormEvent, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Swords, Loader2 } from "lucide-react";
+import { ArrowRight, Loader2 } from "lucide-react";
 import { compareDnaAction } from "@/lib/actions";
 import type { CompareResult } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { AnimatedNumber } from "@/components/ui/animated-number";
 
@@ -43,19 +42,20 @@ export function CompareClient({
   }
 
   return (
-    <div className="mx-auto w-full max-w-5xl space-y-8 px-4 py-12">
-      <div className="text-center">
-        <h1 className="font-[family-name:var(--font-display)] text-4xl font-bold text-white md:text-5xl">
-          Who would survive production?
+    <div className="mx-auto w-full max-w-5xl space-y-12 px-4 py-14 sm:px-6">
+      <div className="max-w-2xl">
+        <p className="section-label mb-3">Production survival</p>
+        <h1 className="display text-4xl font-semibold tracking-tight text-[var(--fg)] md:text-5xl">
+          Who survives production?
         </h1>
-        <p className="mt-3 text-slate-300">
-          Compare two public GitHub profiles across power, consistency, testing, and chaos.
+        <p className="mt-4 text-[var(--muted)]">
+          Compare two public GitHub genomes across power, consistency, testing, and craft.
         </p>
       </div>
 
       <form
         onSubmit={onSubmit}
-        className="grid gap-3 rounded-3xl border border-white/10 bg-white/5 p-5 backdrop-blur-xl md:grid-cols-[1fr_auto_1fr_auto] md:items-center"
+        className="grid gap-3 border-y border-[var(--line-soft)] py-4 md:grid-cols-[1fr_auto_1fr_auto] md:items-center"
       >
         <Input
           placeholder="Developer A"
@@ -63,7 +63,9 @@ export function CompareClient({
           onChange={(e) => setUserA(e.target.value)}
           disabled={pending}
         />
-        <div className="hidden text-center text-slate-400 md:block">vs</div>
+        <div className="hidden text-center font-mono text-xs text-[var(--muted)] md:block">
+          VS
+        </div>
         <Input
           placeholder="Developer B"
           value={userB}
@@ -74,51 +76,54 @@ export function CompareClient({
           {pending ? (
             <>
               <Loader2 className="h-4 w-4 animate-spin" />
-              Battling…
+              Comparing…
             </>
           ) : (
             <>
-              <Swords className="h-4 w-4" />
               Compare
+              <ArrowRight className="h-4 w-4" />
             </>
           )}
         </Button>
       </form>
 
       {error ? (
-        <p className="text-center text-rose-300" role="alert">
+        <p className="text-rose-400" role="alert">
           {error}
         </p>
       ) : null}
 
       {result ? (
-        <div className="space-y-6">
-          <Card className="text-center">
-            <CardHeader>
-              <CardTitle>Winner: @{result.winner.username}</CardTitle>
-              <CardDescription>{result.winner.reason}</CardDescription>
-            </CardHeader>
-            <div className="flex items-center justify-center gap-8">
+        <div className="space-y-10">
+          <div className="border-t border-[var(--line-soft)] pt-10">
+            <p className="section-label mb-2">Winner</p>
+            <h2 className="display text-3xl font-semibold text-[var(--fg)]">
+              @{result.winner.username}
+            </h2>
+            <p className="mt-3 max-w-2xl text-sm leading-relaxed text-[var(--muted)]">
+              {result.winner.reason}
+            </p>
+            <div className="mt-8 flex items-center justify-start gap-10">
               <ScorePill
                 login={result.userA.profile.login}
                 avatar={result.userA.profile.avatarUrl}
                 score={result.winner.scoreA}
               />
-              <span className="text-slate-500">vs</span>
+              <span className="font-mono text-xs text-[var(--muted)]">vs</span>
               <ScorePill
                 login={result.userB.profile.login}
                 avatar={result.userB.profile.avatarUrl}
                 score={result.winner.scoreB}
               />
             </div>
-          </Card>
+          </div>
 
-          <div className="grid gap-3">
+          <div className="space-y-6">
             {result.categories.map((cat) => (
-              <Card key={cat.name}>
-                <div className="mb-2 flex items-center justify-between text-sm">
-                  <span className="font-semibold text-white">{cat.name}</span>
-                  <span className="text-slate-400">
+              <div key={cat.name} className="border-t border-[var(--line)] pt-5">
+                <div className="mb-3 flex items-center justify-between gap-3 text-sm">
+                  <span className="font-medium text-[var(--fg)]">{cat.name}</span>
+                  <span className="font-mono text-xs text-[var(--muted)]">
                     {cat.a} — {cat.b}
                     {cat.winner !== "tie" ? ` · @${cat.winner}` : " · Tie"}
                   </span>
@@ -127,10 +132,10 @@ export function CompareClient({
                   <Progress value={Math.min(100, cat.a)} />
                   <Progress
                     value={Math.min(100, cat.b)}
-                    indicatorClassName="from-fuchsia-400 to-amber-300"
+                    indicatorClassName="!bg-[var(--accent)]"
                   />
                 </div>
-              </Card>
+              </div>
             ))}
           </div>
         </div>
@@ -149,12 +154,18 @@ function ScorePill({
   score: number;
 }) {
   return (
-    <div className="flex flex-col items-center gap-2">
+    <div className="flex items-center gap-3">
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={avatar} alt="" className="h-16 w-16 rounded-2xl border border-white/20" />
-      <div className="font-semibold text-white">@{login}</div>
-      <div className="text-2xl text-cyan-300">
-        <AnimatedNumber value={score} />
+      <img
+        src={avatar}
+        alt=""
+        className="h-14 w-14 rounded-xl ring-1 ring-[var(--line)]"
+      />
+      <div>
+        <div className="text-sm font-medium text-[var(--fg)]">@{login}</div>
+        <div className="font-mono text-2xl tabular-nums text-[var(--signal)]">
+          <AnimatedNumber value={score} />
+        </div>
       </div>
     </div>
   );

@@ -6,106 +6,147 @@ import type { DeveloperDnaReport } from "@/lib/types";
 import { formatNumber } from "@/lib/utils";
 import { LanguageDonut } from "@/components/dna/language-donut";
 import { ContributionHeatmap } from "@/components/dna/contribution-heatmap";
-import { PowerGauge } from "@/components/dna/power-gauge";
 import { ScorePanels } from "@/components/dna/score-panels";
 import { AchievementsGrid } from "@/components/dna/achievements-grid";
 import { FunStatsGrid } from "@/components/dna/fun-stats";
 import { ExtrasPanel } from "@/components/dna/extras-panel";
 import { ShareCard } from "@/components/share/share-card";
 import { CompletionConfetti } from "@/components/dna/completion-confetti";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { AnimatedNumber } from "@/components/ui/animated-number";
+import { Tag, TagList } from "@/components/ui/tag";
+
+function Panel({
+  title,
+  children,
+  className = "",
+  scroll = true,
+}: {
+  title: string;
+  children: React.ReactNode;
+  className?: string;
+  scroll?: boolean;
+}) {
+  return (
+    <section
+      className={`flex min-h-0 flex-col overflow-hidden rounded-xl border border-[var(--line-soft)] bg-[var(--panel)]/40 ${className}`}
+    >
+      <h2 className="shrink-0 border-b border-[var(--line-soft)] px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-[var(--muted)]">
+        {title}
+      </h2>
+      <div
+        className={`min-h-0 flex-1 p-3 ${
+          scroll ? "overflow-y-auto" : "overflow-hidden"
+        }`}
+      >
+        {children}
+      </div>
+    </section>
+  );
+}
 
 export function DnaDashboard({ report }: { report: DeveloperDnaReport }) {
   const { profile, dna } = report;
 
   return (
-    <div className="mx-auto w-full max-w-6xl space-y-6 px-4 py-8">
+    <div className="mx-auto flex h-full w-full max-w-6xl flex-col gap-3 overflow-hidden px-3 py-3 sm:px-4">
       <CompletionConfetti fire />
 
-      <motion.section
-        initial={{ opacity: 0, y: 18 }}
+      {/* Top identity — one compact row */}
+      <motion.header
+        initial={{ opacity: 0, y: 6 }}
         animate={{ opacity: 1, y: 0 }}
-        className="relative overflow-hidden rounded-[2rem] border border-white/10 bg-white/5 p-6 backdrop-blur-xl md:p-8"
+        className="shrink-0 rounded-xl border border-[var(--line-soft)] bg-[var(--panel)]/40 px-3 py-2.5 sm:px-4"
       >
-        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(34,211,238,0.18),transparent_40%),radial-gradient(circle_at_bottom_left,rgba(163,230,53,0.12),transparent_35%)]" />
-        <div className="relative flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
-          <div className="flex items-start gap-4">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={profile.avatarUrl}
-              alt={`${profile.login} avatar`}
-              width={96}
-              height={96}
-              className="h-24 w-24 rounded-3xl border border-white/20 shadow-xl"
-            />
-            <div>
-              <Badge className="mb-2 bg-lime-400/15 text-lime-200">
-                Developer DNA Complete
-              </Badge>
-              <h1 className="font-[family-name:var(--font-display)] text-3xl font-bold text-white md:text-4xl">
-                @{profile.login}
+        <div className="flex items-center gap-3">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={profile.avatarUrl}
+            alt=""
+            width={44}
+            height={44}
+            className="h-11 w-11 shrink-0 rounded-full ring-1 ring-[var(--line-soft)]"
+          />
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-baseline gap-x-2">
+              <h1 className="truncate text-base font-semibold text-[var(--fg)] sm:text-lg">
+                {profile.name ?? profile.login}
               </h1>
-              <p className="mt-1 text-lg text-cyan-200">{dna.developerType}</p>
-              <p className="mt-2 max-w-xl text-sm text-slate-300">
-                {dna.developerTypeReason}
-              </p>
-              <div className="mt-3 flex flex-wrap gap-2 text-xs text-slate-400">
-                <span>{formatNumber(profile.followers)} followers</span>
-                <span>·</span>
-                <span>{formatNumber(profile.publicRepos)} repos</span>
-                <span>·</span>
-                <span>{formatNumber(profile.totalStars)} stars</span>
-                {profile.location ? (
-                  <>
-                    <span>·</span>
-                    <span>{profile.location}</span>
-                  </>
-                ) : null}
-              </div>
+              <span className="text-sm text-[var(--muted)]">@{profile.login}</span>
+              <span className="font-mono text-sm tabular-nums text-[var(--signal)]">
+                <AnimatedNumber value={dna.powerLevel} />
+                <span className="text-[var(--muted)]">/9999</span>
+              </span>
+              <span className="hidden text-xs text-[var(--muted)] sm:inline">
+                · {formatNumber(profile.followers)} followers ·{" "}
+                {formatNumber(profile.totalStars)} stars
+              </span>
             </div>
+            <TagList className="mt-1.5">
+              <Tag tone="signal">{dna.developerType}</Tag>
+              <Tag tone="muted">{dna.codingSchedule}</Tag>
+              <Tag tone="accent">{dna.chaosLevel}</Tag>
+              {dna.primaryLanguage ? (
+                <Tag dot={dna.primaryLanguage.color}>
+                  {dna.primaryLanguage.name}
+                </Tag>
+              ) : null}
+              <Tag tone="signal">AI · {dna.aiUsageLevel}</Tag>
+            </TagList>
           </div>
-          <div className="flex flex-wrap gap-2">
-            <Button asChild variant="secondary">
-              <Link href={`/wrapped/${profile.login}`}>GitHub Wrapped</Link>
+          <div className="flex shrink-0 gap-1.5">
+            <Button asChild variant="secondary" size="sm">
+              <Link href={`/genome/${profile.login}`}>Genome</Link>
             </Button>
-            <Button asChild variant="outline">
+            <Button asChild variant="outline" size="sm" className="hidden sm:inline-flex">
               <Link href={`/compare?a=${profile.login}`}>Compare</Link>
             </Button>
-            <Button asChild variant="outline">
+            <Button asChild variant="outline" size="sm" className="hidden md:inline-flex">
               <a href={profile.url} target="_blank" rel="noreferrer">
-                View GitHub
+                GitHub
               </a>
             </Button>
           </div>
         </div>
-      </motion.section>
+        <p className="mt-2 line-clamp-1 text-xs text-[var(--muted)] sm:line-clamp-2 sm:text-sm">
+          {dna.aiSummary}
+        </p>
+      </motion.header>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>AI Summary</CardTitle>
-          <CardDescription>Your Developer DNA in one paragraph</CardDescription>
-        </CardHeader>
-        <p className="text-base leading-relaxed text-slate-200">{dna.aiSummary}</p>
-      </Card>
+      {/* Main grid — fills remaining viewport */}
+      <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 overflow-y-auto lg:grid-cols-12 lg:grid-rows-[minmax(0,1fr)_minmax(0,1.15fr)_minmax(0,0.95fr)] lg:overflow-hidden">
+        <Panel title="Languages" className="lg:col-span-4">
+          <LanguageDonut languages={dna.languages} />
+        </Panel>
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        <PowerGauge powerLevel={dna.powerLevel} />
-        <LanguageDonut languages={dna.languages} />
+        <Panel title="Activity" className="lg:col-span-8">
+          <ContributionHeatmap
+            contributions={profile.contributions}
+            schedule={dna.codingSchedule}
+            reason={dna.codingScheduleReason}
+          />
+        </Panel>
+
+        <Panel title="Scores" className="lg:col-span-4 lg:row-span-2">
+          <ScorePanels report={report} compact />
+        </Panel>
+
+        <Panel title="Achievements" className="lg:col-span-4">
+          <AchievementsGrid achievements={dna.achievements} compact />
+        </Panel>
+
+        <Panel title="Fun stats" className="lg:col-span-4">
+          <FunStatsGrid stats={dna.funStats} compact />
+        </Panel>
+
+        <Panel title="More" className="lg:col-span-4">
+          <ExtrasPanel report={report} compact />
+        </Panel>
+
+        <Panel title="Share" className="lg:col-span-4" scroll={false}>
+          <ShareCard report={report} compact />
+        </Panel>
       </div>
-
-      <ContributionHeatmap
-        contributions={profile.contributions}
-        schedule={dna.codingSchedule}
-        reason={dna.codingScheduleReason}
-      />
-
-      <ScorePanels report={report} />
-      <AchievementsGrid achievements={dna.achievements} />
-      <FunStatsGrid stats={dna.funStats} />
-      <ExtrasPanel report={report} />
-      <ShareCard report={report} />
     </div>
   );
 }

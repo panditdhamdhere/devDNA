@@ -1,4 +1,5 @@
 import { graphql } from "@octokit/graphql";
+import { RequestError } from "@octokit/request-error";
 import { AI_KEYWORDS, DOC_SIGNALS, TEST_SIGNALS } from "@/lib/constants";
 import { cacheKey, getCached, setCache } from "@/lib/cache/memory";
 import type {
@@ -9,15 +10,22 @@ import type {
 
 const CACHE_TTL = 1000 * 60 * 30; // 30 minutes
 
+function getToken() {
+  return process.env.GITHUB_TOKEN?.trim().replace(/^["']|["']$/g, "") || "";
+}
+
 function client() {
-  const token = process.env.GITHUB_TOKEN;
+  const token = getToken();
   return graphql.defaults({
     headers: token
-      ? { authorization: `token ${token}` }
+      ? {
+          authorization: `Bearer ${token}`,
+        }
       : {},
   });
 }
 
+/** Light query — profile, contributions, repo metadata (no README/commits) */
 const PROFILE_QUERY = `
 query($login: String!) {
   user(login: $login) {
@@ -34,7 +42,7 @@ query($login: String!) {
     followers { totalCount }
     following { totalCount }
     repositories(
-      first: 30
+      first: 40
       privacy: PUBLIC
       ownerAffiliations: OWNER
       orderBy: { field: PUSHED_AT, direction: DESC }
@@ -60,27 +68,9 @@ query($login: String!) {
         languages(first: 8, orderBy: { field: SIZE, direction: DESC }) {
           edges { size node { name } }
         }
-        object(expression: "HEAD:README.md") { ... on Blob { text } }
-        defaultBranchRef {
-          target {
-            ... on Commit {
-              history(first: 20) {
-                nodes {
-                  message
-                  committedDate
-                  additions
-                  deletions
-                }
-              }
-            }
-          }
-        }
-        tree: object(expression: "HEAD:") {
+        object(expression: "HEAD:") {
           ... on Tree {
-            entries {
-              name
-              type
-            }
+            entries { name type }
           }
         }
       }
@@ -98,9 +88,53 @@ query($login: String!) {
       }
     }
   }
-  rateLimit { remaining limit resetAt }
 }
 `;
+
+/** Heavier details for a handful of repos only */
+const REPO_DETAILS_QUERY = `
+query($owner: String!, $name: String!) {
+  repository(owner: $owner, name: $name) {
+    name
+    object(expression: "HEAD:README.md") {
+      ... on Blob { text }
+    }
+    defaultBranchRef {
+      target {
+        ... on Commit {
+          history(first: 15) {
+            nodes {
+              message
+              committedDate
+              additions
+              deletions
+            }
+          }
+        }
+      }
+    }
+  }
+}
+`;
+
+type RepoNode = {
+  id: string;
+  name: string;
+  description: string | null;
+  url: string;
+  stargazerCount: number;
+  forkCount: number;
+  isFork: boolean;
+  isArchived: boolean;
+  createdAt: string;
+  updatedAt: string;
+  pushedAt: string | null;
+  diskUsage: number;
+  primaryLanguage: { name: string } | null;
+  repositoryTopics: { nodes: Array<{ topic: { name: string } }> };
+  languages: { edges: Array<{ size: number; node: { name: string } }> };
+  object: { entries?: Array<{ name: string; type: string }> } | null;
+};
 
 type GraphqlUser = {
   login: string;
@@ -117,42 +151,7 @@ type GraphqlUser = {
   following: { totalCount: number };
   repositories: {
     totalCount: number;
-    nodes: Array<{
-      id: string;
-      name: string;
-      description: string | null;
-      url: string;
-      stargazerCount: number;
-      forkCount: number;
-      isFork: boolean;
-      isArchived: boolean;
-      createdAt: string;
-      updatedAt: string;
-      pushedAt: string | null;
-      diskUsage: number;
-      primaryLanguage: { name: string } | null;
-      repositoryTopics: { nodes: Array<{ topic: { name: string } }> };
-      languages: { edges: Array<{ size: number; node: { name: string } }> };
-      object: { text?: string } | null;
-      defaultBranchRef: {
-        target: {
-          history: {
-            nodes: Array<{
-              message: string;
-              committedDate: string;
-              additions: number;
-              deletions: number;
-            }>;
-          };
-        };
-      } | null;
-      tree: {
-        entries: Array<{
-          name: string;
-          type: string;
-        }>;
-      } | null;
-    }>;
+    nodes: RepoNode[];
   };
   contributionsCollection: {
     contributionCalendar: {
@@ -168,6 +167,23 @@ type GraphqlUser = {
   };
 };
 
+type RepoDetails = {
+  name: string;
+  object: { text?: string } | null;
+  defaultBranchRef: {
+    target: {
+      history: {
+        nodes: Array<{
+          message: string;
+          committedDate: string;
+          additions: number;
+          deletions: number;
+        }>;
+      };
+    };
+  } | null;
+};
+
 function collectFileNames(
   entries: Array<{ name: string; type: string }> | undefined,
 ): string[] {
@@ -180,13 +196,17 @@ function detectSignals(haystack: string, signals: string[]) {
   return signals.filter((s) => lower.includes(s.toLowerCase()));
 }
 
-function mapRepo(node: GraphqlUser["repositories"]["nodes"][number]): RepoSnapshot {
-  const fileNames = collectFileNames(node.tree?.entries);
-  const readmeText = node.object?.text ?? "";
+function mapRepo(
+  node: RepoNode,
+  details?: RepoDetails | null,
+): RepoSnapshot {
+  const fileNames = collectFileNames(node.object?.entries);
+  const readmeText = details?.object?.text ?? "";
+  const hasReadmeFile = fileNames.some((n) => n.startsWith("readme"));
   const commitMessages =
-    node.defaultBranchRef?.target.history.nodes.map((c) => c.message) ?? [];
+    details?.defaultBranchRef?.target.history.nodes.map((c) => c.message) ?? [];
   const recentCommits =
-    node.defaultBranchRef?.target.history.nodes.map((c) => ({
+    details?.defaultBranchRef?.target.history.nodes.map((c) => ({
       message: c.message,
       committedDate: c.committedDate,
       additions: c.additions,
@@ -196,7 +216,7 @@ function mapRepo(node: GraphqlUser["repositories"]["nodes"][number]): RepoSnapsh
   const corpus = [
     node.name,
     node.description ?? "",
-    readmeText.slice(0, 8000),
+    readmeText.slice(0, 4000),
     fileNames.join(" "),
     node.repositoryTopics.nodes.map((t) => t.topic.name).join(" "),
     commitMessages.join(" "),
@@ -220,6 +240,8 @@ function mapRepo(node: GraphqlUser["repositories"]["nodes"][number]): RepoSnapsh
     "build.gradle",
   ]);
 
+  const hasReadme = Boolean(readmeText.trim()) || hasReadmeFile;
+
   return {
     id: node.id,
     name: node.name,
@@ -239,10 +261,10 @@ function mapRepo(node: GraphqlUser["repositories"]["nodes"][number]): RepoSnapsh
     updatedAt: node.updatedAt,
     pushedAt: node.pushedAt,
     diskUsage: node.diskUsage,
-    hasReadme: Boolean(readmeText.trim()),
+    hasReadme,
     hasTests: testSignals.length > 0,
     testSignals,
-    hasDocs: documentationSignals.length > 0 || Boolean(readmeText.trim()),
+    hasDocs: documentationSignals.length > 0 || hasReadme,
     documentationSignals,
     aiSignals,
     dependencySignals,
@@ -265,6 +287,102 @@ export class GitHubRateLimitError extends Error {
   }
 }
 
+export class GitHubApiError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "GitHubApiError";
+  }
+}
+
+function friendlyGithubError(error: unknown): Error {
+  if (error instanceof GitHubUserNotFoundError) return error;
+  if (error instanceof GitHubRateLimitError) return error;
+  if (error instanceof GitHubApiError) return error;
+
+  const status =
+    error instanceof RequestError
+      ? error.status
+      : typeof error === "object" &&
+          error !== null &&
+          "status" in error &&
+          typeof (error as { status: unknown }).status === "number"
+        ? (error as { status: number }).status
+        : undefined;
+
+  const message = error instanceof Error ? error.message : String(error);
+
+  if (message.includes("Could not resolve to a User")) {
+    return new GitHubUserNotFoundError("unknown");
+  }
+  if (
+    message.toLowerCase().includes("rate limit") ||
+    message.includes("API rate limit exceeded") ||
+    status === 403
+  ) {
+    return new GitHubRateLimitError();
+  }
+  if (status === 401) {
+    return new GitHubApiError(
+      "GitHub rejected your token. Check GITHUB_TOKEN in .env.local and restart the server.",
+    );
+  }
+  if (status === 502 || status === 503 || status === 504 || /<\/?html/i.test(message)) {
+    return new GitHubApiError(
+      "GitHub briefly failed (bad gateway / timeout). Please retry in a few seconds.",
+    );
+  }
+  if (/bad credentials/i.test(message)) {
+    return new GitHubApiError(
+      "Invalid GITHUB_TOKEN. Generate a new classic PAT and update .env.local.",
+    );
+  }
+
+  return new GitHubApiError(
+    "Could not reach the GitHub API. Check your token and network, then retry.",
+  );
+}
+
+async function withRetry<T>(fn: () => Promise<T>, attempts = 3): Promise<T> {
+  let lastError: unknown;
+  for (let i = 0; i < attempts; i++) {
+    try {
+      return await fn();
+    } catch (error) {
+      lastError = error;
+      const status =
+        error instanceof RequestError
+          ? error.status
+          : typeof error === "object" &&
+              error !== null &&
+              "status" in error &&
+              typeof (error as { status: unknown }).status === "number"
+            ? (error as { status: number }).status
+            : undefined;
+      const retryable = status === 502 || status === 503 || status === 504;
+      if (!retryable || i === attempts - 1) throw error;
+      await new Promise((r) => setTimeout(r, 600 * (i + 1)));
+    }
+  }
+  throw lastError;
+}
+
+async function fetchRepoDetails(
+  owner: string,
+  name: string,
+): Promise<RepoDetails | null> {
+  try {
+    const data = await withRetry(() =>
+      client()<{ repository: RepoDetails | null }>(REPO_DETAILS_QUERY, {
+        owner,
+        name,
+      }),
+    );
+    return data.repository;
+  } catch {
+    return null;
+  }
+}
+
 export async function fetchGitHubProfile(
   username: string,
 ): Promise<GitHubProfileData> {
@@ -273,10 +391,9 @@ export async function fetchGitHubProfile(
   if (cached) return cached;
 
   try {
-    const data = await client()<{
-      user: GraphqlUser | null;
-      rateLimit: { remaining: number; limit: number; resetAt: string };
-    }>(PROFILE_QUERY, { login: username });
+    const data = await withRetry(() =>
+      client()<{ user: GraphqlUser | null }>(PROFILE_QUERY, { login: username }),
+    );
 
     if (!data.user) {
       throw new GitHubUserNotFoundError(username);
@@ -292,9 +409,20 @@ export async function fetchGitHubProfile(
         })),
       );
 
-    const repos = user.repositories.nodes
-      .filter((r) => !r.isFork)
-      .map(mapRepo);
+    const ownedRepos = user.repositories.nodes.filter((r) => !r.isFork);
+
+    // Enrich only the most recently pushed repos to stay under GitHub limits
+    const detailTargets = ownedRepos.slice(0, 12);
+    const detailsList = await Promise.all(
+      detailTargets.map((repo) => fetchRepoDetails(user.login, repo.name)),
+    );
+    const detailsByName = new Map(
+      detailTargets.map((repo, i) => [repo.name, detailsList[i]]),
+    );
+
+    const repos = ownedRepos.map((repo) =>
+      mapRepo(repo, detailsByName.get(repo.name) ?? null),
+    );
 
     const profile: GitHubProfileData = {
       login: user.login,
@@ -322,16 +450,10 @@ export async function fetchGitHubProfile(
     setCache(key, profile, CACHE_TTL);
     return profile;
   } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : String(error);
-    if (message.includes("Could not resolve to a User")) {
+    const mapped = friendlyGithubError(error);
+    if (mapped instanceof GitHubUserNotFoundError) {
       throw new GitHubUserNotFoundError(username);
     }
-    if (
-      message.toLowerCase().includes("rate limit") ||
-      message.includes("API rate limit exceeded")
-    ) {
-      throw new GitHubRateLimitError();
-    }
-    throw error;
+    throw mapped;
   }
 }

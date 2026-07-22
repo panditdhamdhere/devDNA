@@ -1,11 +1,14 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import Link from "next/link";
 import { generateDeveloperDna } from "@/lib/dna/generate";
 import {
+  GitHubApiError,
   GitHubRateLimitError,
   GitHubUserNotFoundError,
 } from "@/lib/github/client";
 import { DnaDashboard } from "@/components/dna/dna-dashboard";
+import { Button } from "@/components/ui/button";
 import { safeUsername } from "@/lib/utils";
 
 type Props = { params: Promise<{ username: string }> };
@@ -19,6 +22,24 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
+function ErrorState({ title, message }: { title: string; message: string }) {
+  return (
+    <div className="mx-auto flex max-w-xl flex-col px-4 py-24 sm:px-6">
+      <p className="section-label mb-3">Error</p>
+      <h1 className="display text-3xl font-semibold text-[var(--fg)]">{title}</h1>
+      <p className="mt-3 text-[var(--muted)]">{message}</p>
+      <div className="mt-8 flex gap-3">
+        <Button asChild>
+          <Link href=".">Retry</Link>
+        </Button>
+        <Button asChild variant="secondary">
+          <Link href="/">Home</Link>
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 export default async function DnaPage({ params }: Props) {
   const { username } = await params;
   const cleaned = safeUsername(decodeURIComponent(username));
@@ -30,16 +51,14 @@ export default async function DnaPage({ params }: Props) {
     if (error instanceof GitHubUserNotFoundError) notFound();
     if (error instanceof GitHubRateLimitError) {
       return (
-        <div className="mx-auto max-w-xl px-4 py-20 text-center">
-          <h1 className="font-[family-name:var(--font-display)] text-3xl font-bold text-white">
-            GitHub rate limit hit
-          </h1>
-          <p className="mt-3 text-slate-300">
-            Add a <code className="text-cyan-300">GITHUB_TOKEN</code> environment
-            variable for higher limits, then try again.
-          </p>
-        </div>
+        <ErrorState
+          title="GitHub rate limit hit"
+          message="Add a valid GITHUB_TOKEN in .env.local, restart npm run dev, then try again."
+        />
       );
+    }
+    if (error instanceof GitHubApiError) {
+      return <ErrorState title="Analysis failed" message={error.message} />;
     }
     throw error;
   }

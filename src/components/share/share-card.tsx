@@ -6,9 +6,14 @@ import QRCode from "qrcode";
 import { Download, Share2 } from "lucide-react";
 import type { DeveloperDnaReport } from "@/lib/types";
 import { Button } from "@/components/ui/button";
-import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
-export function ShareCard({ report }: { report: DeveloperDnaReport }) {
+export function ShareCard({
+  report,
+  compact = false,
+}: {
+  report: DeveloperDnaReport;
+  compact?: boolean;
+}) {
   const ref = useRef<HTMLDivElement>(null);
   const [qr, setQr] = useState<string>("");
   const [busy, setBusy] = useState(false);
@@ -20,10 +25,10 @@ export function ShareCard({ report }: { report: DeveloperDnaReport }) {
   useEffect(() => {
     QRCode.toDataURL(shareUrl, {
       margin: 1,
-      width: 128,
-      color: { dark: "#041018", light: "#ffffff" },
+      width: compact ? 56 : 128,
+      color: { dark: "#07090b", light: "#eef3f0" },
     }).then(setQr);
-  }, [shareUrl]);
+  }, [shareUrl, compact]);
 
   async function exportPng() {
     if (!ref.current) return;
@@ -32,7 +37,7 @@ export function ShareCard({ report }: { report: DeveloperDnaReport }) {
       const dataUrl = await toPng(ref.current, {
         cacheBust: true,
         pixelRatio: 2,
-        backgroundColor: "#061018",
+        backgroundColor: "#07090b",
       });
       const link = document.createElement("a");
       link.download = `devdna-${report.profile.login}.png`;
@@ -44,106 +49,162 @@ export function ShareCard({ report }: { report: DeveloperDnaReport }) {
   }
 
   async function shareNative() {
-    const url = shareUrl;
     if (navigator.share) {
       await navigator.share({
         title: `${report.profile.login}'s DevDNA`,
         text: `${report.dna.developerType} · Power ${report.dna.powerLevel}`,
-        url,
+        url: shareUrl,
       });
       return;
     }
-    await navigator.clipboard.writeText(url);
+    await navigator.clipboard.writeText(shareUrl);
     alert("Link copied to clipboard");
   }
 
-  return (
-    <Card>
-      <CardHeader>
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <CardTitle>Share Card</CardTitle>
-            <CardDescription>Export a beautiful PNG of your Developer DNA</CardDescription>
-          </div>
-          <div className="flex gap-2">
-            <Button variant="secondary" onClick={shareNative}>
-              <Share2 className="h-4 w-4" />
-              Share
-            </Button>
-            <Button onClick={exportPng} disabled={busy}>
-              <Download className="h-4 w-4" />
-              {busy ? "Exporting…" : "Export PNG"}
-            </Button>
-          </div>
+  if (compact) {
+    return (
+      <div className="flex h-full min-h-0 flex-col gap-2 overflow-hidden">
+        <div className="flex shrink-0 gap-2">
+          <Button variant="secondary" size="sm" onClick={shareNative}>
+            <Share2 className="h-3.5 w-3.5" />
+            Share
+          </Button>
+          <Button size="sm" onClick={exportPng} disabled={busy}>
+            <Download className="h-3.5 w-3.5" />
+            {busy ? "…" : "PNG"}
+          </Button>
         </div>
-      </CardHeader>
 
-      <div className="overflow-x-auto">
         <div
           ref={ref}
-          className="relative w-[680px] overflow-hidden rounded-3xl border border-cyan-400/20 bg-[#061018] p-8 text-white"
+          className="relative min-h-0 flex-1 overflow-hidden border border-white/10 bg-[#07090b] p-2.5 text-[#eef3f0]"
         >
-          <div className="absolute inset-0 bg-[radial-gradient(circle_at_20%_20%,rgba(34,211,238,0.2),transparent_40%),radial-gradient(circle_at_80%_0%,rgba(163,230,53,0.18),transparent_35%),radial-gradient(circle_at_70%_80%,rgba(244,114,182,0.12),transparent_40%)]" />
-          <div className="relative flex items-start justify-between gap-6">
-            <div className="flex items-center gap-4">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={report.profile.avatarUrl}
-                alt=""
-                width={88}
-                height={88}
-                className="h-22 w-22 rounded-2xl border border-white/20"
-                crossOrigin="anonymous"
-              />
-              <div>
-                <div className="text-sm uppercase tracking-[0.25em] text-cyan-300">
-                  DevDNA
+          <div className="relative flex h-full flex-col justify-between gap-2">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex min-w-0 items-center gap-2">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={report.profile.avatarUrl}
+                  alt=""
+                  width={36}
+                  height={36}
+                  className="h-9 w-9 shrink-0 rounded-md"
+                  crossOrigin="anonymous"
+                />
+                <div className="min-w-0">
+                  <div className="font-mono text-[8px] uppercase tracking-[0.16em] text-[#2dd4bf]">
+                    DevDNA
+                  </div>
+                  <div className="truncate text-sm font-semibold">
+                    @{report.profile.login}
+                  </div>
+                  <div className="truncate text-[11px] text-[#c8f542]">
+                    {report.dna.developerType}
+                  </div>
                 </div>
-                <div className="font-[family-name:var(--font-display)] text-3xl font-bold">
-                  @{report.profile.login}
-                </div>
-                <div className="mt-1 text-lime-300">{report.dna.developerType}</div>
               </div>
+              {qr ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={qr} alt="QR" className="h-11 w-11 shrink-0" />
+              ) : null}
             </div>
-            {qr ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={qr} alt="QR code to profile" className="h-24 w-24 rounded-xl" />
-            ) : null}
-          </div>
 
-          <div className="relative mt-8 grid grid-cols-4 gap-3">
-            <Metric label="Power" value={String(report.dna.powerLevel)} />
-            <Metric
-              label="Top Language"
-              value={report.dna.primaryLanguage?.name ?? "N/A"}
-            />
-            <Metric label="Chaos" value={report.dna.chaosLevel} />
-            <Metric label="Schedule" value={report.dna.codingSchedule} />
-          </div>
-
-          <div className="relative mt-6 flex flex-wrap gap-2">
-            {report.dna.achievements.slice(0, 6).map((badge) => (
-              <span
-                key={badge.id}
-                className="rounded-full border border-white/15 bg-white/10 px-3 py-1 text-xs"
-              >
-                {badge.icon} {badge.name}
-              </span>
-            ))}
+            <div className="grid grid-cols-2 gap-1">
+              {[
+                { label: "Power", value: String(report.dna.powerLevel) },
+                {
+                  label: "Lang",
+                  value: report.dna.primaryLanguage?.name ?? "N/A",
+                },
+                { label: "Chaos", value: report.dna.chaosLevel },
+                { label: "When", value: report.dna.codingSchedule },
+              ].map((m) => (
+                <div
+                  key={m.label}
+                  className="border border-white/10 bg-white/[0.03] px-1.5 py-1"
+                >
+                  <div className="font-mono text-[8px] uppercase text-white/45">
+                    {m.label}
+                  </div>
+                  <div className="truncate text-[11px] font-semibold">
+                    {m.value}
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
         </div>
       </div>
-    </Card>
-  );
-}
+    );
+  }
 
-function Metric({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-2xl border border-white/10 bg-black/30 p-3">
-      <div className="text-[10px] uppercase tracking-wider text-slate-400">
-        {label}
+    <div className="space-y-4">
+      <div className="flex flex-wrap gap-2">
+        <Button variant="secondary" size="sm" onClick={shareNative}>
+          <Share2 className="h-3.5 w-3.5" />
+          Share
+        </Button>
+        <Button size="sm" onClick={exportPng} disabled={busy}>
+          <Download className="h-3.5 w-3.5" />
+          {busy ? "…" : "PNG"}
+        </Button>
       </div>
-      <div className="mt-1 truncate text-sm font-semibold">{value}</div>
+
+      <div
+        ref={ref}
+        className="relative w-full max-w-[680px] overflow-hidden rounded-2xl border border-white/10 bg-[#07090b] p-8 text-[#eef3f0]"
+      >
+        <div className="relative flex items-center justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-2.5">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={report.profile.avatarUrl}
+              alt=""
+              width={84}
+              height={84}
+              className="h-[84px] w-[84px] rounded-xl"
+              crossOrigin="anonymous"
+            />
+            <div className="min-w-0">
+              <div className="font-mono text-[9px] uppercase tracking-[0.18em] text-[#2dd4bf]">
+                DevDNA
+              </div>
+              <div className="truncate text-3xl font-semibold">
+                @{report.profile.login}
+              </div>
+              <div className="truncate text-[#c8f542]">
+                {report.dna.developerType}
+              </div>
+            </div>
+          </div>
+          {qr ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={qr} alt="QR" className="h-24 w-24 rounded-lg" />
+          ) : null}
+        </div>
+        <div className="relative mt-6 grid grid-cols-4 gap-3">
+          {[
+            { label: "Power", value: String(report.dna.powerLevel) },
+            {
+              label: "Lang",
+              value: report.dna.primaryLanguage?.name ?? "N/A",
+            },
+            { label: "Chaos", value: report.dna.chaosLevel },
+            { label: "When", value: report.dna.codingSchedule },
+          ].map((m) => (
+            <div
+              key={m.label}
+              className="border border-white/10 bg-white/[0.03] px-2 py-1.5"
+            >
+              <div className="font-mono text-[9px] uppercase text-white/45">
+                {m.label}
+              </div>
+              <div className="truncate text-xs font-semibold">{m.value}</div>
+            </div>
+          ))}
+        </div>
+      </div>
     </div>
   );
 }

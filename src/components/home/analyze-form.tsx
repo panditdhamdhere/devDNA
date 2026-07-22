@@ -3,7 +3,7 @@
 import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
-import { Dna, Loader2, Sparkles } from "lucide-react";
+import { ArrowRight, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { safeUsername } from "@/lib/utils";
@@ -14,6 +14,7 @@ export function AnalyzeForm({
 }: {
   initialUsername?: string;
   compact?: boolean;
+  nested?: boolean;
 }) {
   const router = useRouter();
   const [username, setUsername] = useState(initialUsername);
@@ -35,49 +36,48 @@ export function AnalyzeForm({
   return (
     <motion.form
       onSubmit={onSubmit}
-      initial={{ opacity: 0, y: 16 }}
+      initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.5, delay: 0.15 }}
+      transition={{ duration: 0.55, delay: 0.15, ease: "easeOut" }}
       className={
         compact
           ? "flex w-full flex-col gap-3 sm:flex-row"
-          : "mx-auto flex w-full max-w-xl flex-col gap-3"
+          : "flex w-full flex-col gap-3 sm:flex-row"
       }
     >
       <label className="sr-only" htmlFor="github-username">
         GitHub username
       </label>
       <div className="relative flex-1">
-        <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-slate-400">
+        <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 font-mono text-sm text-[var(--muted)]">
           @
         </span>
         <Input
           id="github-username"
           name="username"
           autoComplete="username"
-          placeholder="Enter GitHub Username"
+          placeholder="github username"
           value={username}
           onChange={(e) => setUsername(e.target.value)}
           className="pl-9"
           disabled={pending}
         />
       </div>
-      <Button type="submit" size="lg" disabled={pending} className="sm:min-w-44">
+      <Button type="submit" size="lg" disabled={pending} className="sm:min-w-40">
         {pending ? (
           <>
             <Loader2 className="h-4 w-4 animate-spin" />
-            Analyzing…
+            Sequencing…
           </>
         ) : (
           <>
-            <Dna className="h-4 w-4" />
             Analyze DNA
-            <Sparkles className="h-4 w-4" />
+            <ArrowRight className="h-4 w-4" />
           </>
         )}
       </Button>
       {error ? (
-        <p className="text-sm text-rose-300 sm:col-span-2" role="alert">
+        <p className="text-sm text-rose-400 sm:basis-full" role="alert">
           {error}
         </p>
       ) : null}
