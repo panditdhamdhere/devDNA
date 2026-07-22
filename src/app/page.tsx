@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { AnalyzeForm } from "@/components/home/analyze-form";
+import { RecentAnalyses } from "@/components/home/recent-analyses";
 import { DnaHelix } from "@/components/layout/dna-helix";
 import { Tag, TagList } from "@/components/ui/tag";
 
@@ -26,6 +27,8 @@ export default function HomePage() {
           <div className="mt-8 max-w-xl">
             <AnalyzeForm />
           </div>
+
+          <RecentAnalyses />
 
           <p className="mt-4 text-sm text-[var(--muted)]">
             No login. Try{" "}

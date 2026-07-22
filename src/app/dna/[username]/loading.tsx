@@ -1,5 +1,5 @@
-import { DnaSkeleton } from "@/components/dna/dna-skeleton";
+import { StagedDnaLoading } from "@/components/dna/staged-loading";
 
 export default function Loading() {
-  return <DnaSkeleton />;
+  return <StagedDnaLoading />;
 }

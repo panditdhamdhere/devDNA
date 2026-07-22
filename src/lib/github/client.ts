@@ -366,6 +366,29 @@ async function withRetry<T>(fn: () => Promise<T>, attempts = 3): Promise<T> {
   throw lastError;
 }
 
+async function mapPool<T, R>(
+  items: T[],
+  concurrency: number,
+  mapper: (item: T, index: number) => Promise<R>,
+): Promise<R[]> {
+  const results = new Array<R>(items.length);
+  let next = 0;
+
+  async function worker() {
+    while (next < items.length) {
+      const index = next++;
+      results[index] = await mapper(items[index], index);
+    }
+  }
+
+  const workers = Array.from(
+    { length: Math.min(concurrency, Math.max(items.length, 1)) },
+    () => worker(),
+  );
+  await Promise.all(workers);
+  return results;
+}
+
 async function fetchRepoDetails(
   owner: string,
   name: string,
@@ -411,10 +434,10 @@ export async function fetchGitHubProfile(
 
     const ownedRepos = user.repositories.nodes.filter((r) => !r.isFork);
 
-    // Enrich only the most recently pushed repos to stay under GitHub limits
-    const detailTargets = ownedRepos.slice(0, 12);
-    const detailsList = await Promise.all(
-      detailTargets.map((repo) => fetchRepoDetails(user.login, repo.name)),
+    // Parallel fetch with bounded concurrency (faster + fewer 502s)
+    const detailTargets = ownedRepos.slice(0, 10);
+    const detailsList = await mapPool(detailTargets, 4, (repo) =>
+      fetchRepoDetails(user.login, repo.name),
     );
     const detailsByName = new Map(
       detailTargets.map((repo, i) => [repo.name, detailsList[i]]),
