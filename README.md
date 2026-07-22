@@ -1,36 +1,68 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# DevDNA
 
-## Getting Started
+Analyze any public GitHub profile and generate a fun, shareable **Developer DNA** report — Spotify Wrapped energy meets Steam achievements for engineers.
 
-First, run the development server:
+## Features
+
+- GitHub GraphQL fetch (profile, repos, languages, commits, contributions, topics)
+- Developer type, language donut, coding schedule heatmap
+- Commit quality, consistency, testing, documentation, AI usage, chaos scores
+- Achievements, power level gauge, fun stats, coffee estimate
+- AI-style summary, coding horoscope, alignment chart, repo personalities
+- Share card PNG export with QR code
+- Compare two developers (“Who would survive production?”)
+- GitHub Wrapped year-in-review page
+- Dark/light mode, animations, caching, rate limiting, SEO
+
+## Stack
+
+Next.js (App Router) · TypeScript · Tailwind CSS · Framer Motion · Recharts · Octokit GraphQL · html-to-image · QRCode
+
+## Setup
+
+```bash
+npm install
+cp .env.example .env.local
+```
+
+Add a GitHub token (recommended):
+
+```env
+GITHUB_TOKEN=ghp_your_token_here
+NEXT_PUBLIC_APP_URL=http://localhost:3000
+```
+
+Without a token, GitHub’s unauthenticated rate limit (~60 requests/hour) applies.
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3000](http://localhost:3000).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Scripts
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Command | Description |
+|---------|-------------|
+| `npm run dev` | Start development server |
+| `npm run build` | Production build |
+| `npm start` | Start production server |
+| `npm run lint` | ESLint |
 
-## Learn More
+## API
 
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+- `GET /api/analyze?username=octocat` — full DNA JSON
+- `GET /api/compare?a=octocat&b=torvalds` — comparison JSON
 
 ## Deploy on Vercel
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+1. Push the repo to GitHub
+2. Import in Vercel
+3. Set `GITHUB_TOKEN` and `NEXT_PUBLIC_APP_URL`
+4. Deploy
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Notes
+
+- Responses are cached in-memory for 30 minutes per instance
+- Analysis uses public data only — no OAuth required
+- Scores like coffee, chaos, and CTO likelihood are humorous estimates
